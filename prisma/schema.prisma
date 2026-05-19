@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         String    @default("CUSTOMER")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  operator     Operator?
+  bookings     Booking[]
+  accounts     Account[]
+  sessions     Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Operator {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  name         String
+  logo         String?
+  contactEmail String
+  bankAccount  String?
+  isApproved   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routes       Route[]
+  buses        Bus[]
+}
+
+model Route {
+  id              String   @id @default(cuid())
+  operatorId      String
+  originCity      String
+  destinationCity String
+  durationMinutes Int
+  stops           String   @default("[]")
+  basePrice       Float    @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  operator        Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  trips           Trip[]
+}
+
+model Bus {
+  id          String   @id @default(cuid())
+  operatorId  String
+  plateNumber String   @unique
+  totalSeats  Int
+  busType     String   @default("STANDARD")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  operator    Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  trips       Trip[]
+}
+
+model Trip {
+  id        String   @id @default(cuid())
+  routeId   String
+  busId     String
+  departsAt DateTime
+  arrivesAt DateTime
+  basePrice Float
+  status    String   @default("SCHEDULED")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  route     Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  bus       Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
+  seats     Seat[]
+}
+
+model Seat {
+  id          String    @id @default(cuid())
+  tripId      String
+  seatCode    String
+  seatType    String    @default("STANDARD")
+  isAvailable Boolean   @default(true)
+  lockedUntil DateTime?
+  lockedBy    String?
+  createdAt   DateTime  @default(now())
+  trip        Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  bookings    Booking[]
+
+  @@unique([tripId, seatCode])
+}
+
+model Booking {
+  id             String    @id @default(cuid())
+  userId         String
+  seatId         String
+  amountPaid     Float
+  status         String    @default("PENDING")
+  passengerName  String?
+  passengerEmail String?
+  passengerPhone String?
+  hasLuggage     Boolean   @default(false)
+  hasInsurance   Boolean   @default(false)
+  bookedAt       DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seat           Seat      @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  ticket         Ticket?
+  payment        Payment?
+}
+
+model Ticket {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  qrCode    String
+  pdfUrl    String?
+  issuedAt  DateTime @default(now())
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id           String    @id @default(cuid())
+  bookingId    String    @unique
+  provider     String    @default("stripe")
+  providerTxId String?
+  status       String    @default("PENDING")
+  amount       Float
+  paidAt       DateTime?
+  createdAt    DateTime  @default(now())
+  booking      Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
